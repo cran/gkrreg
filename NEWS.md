@@ -1,3 +1,50 @@
+# gkrreg 0.5.0
+
+## New features
+
+* `gkrr_vcov()` computes the sandwich covariance matrix with any member of
+  the GKRReg-HC family of finite-sample corrections (`HC0` to `HC4`).  The
+  weighted leverage can be taken from the bread matrix (`leverage = "bread"`,
+  the quantity delivered by the leave-one-out expansion) or from the
+  kernel-weighted hat matrix (`leverage = "kernel"`, always in `[0, 1]`), and
+  `HC1`/`HC4` can be calibrated by the effective sample size `sum(k_ii)`
+  (`neff = "sum"`) or by Kish's effective sample size (`neff = "kish"`).
+* `vcov()` gains a `type` argument dispatching to `gkrr_vcov()`.  The default
+  `type = "HC0"` reproduces the previous behaviour.
+* `gkrr_vcov_all()` returns standard errors for every variant at once,
+  together with diagnostics (both effective sample sizes, the number of
+  observations with a negative bread weight, and the range of both
+  leverages).  Intended for simulation studies.
+* `gkrr_jackknife()` refits the model with each observation deleted in turn
+  and compares the exact leave-one-out residual with the one-step
+  approximation used by `HC3` and `HC4`.
+
+## Reproducibility
+
+* `gkrr()` and `sigma2_s1()` gain a `seed` argument.  `sigma_method = "s1"`
+  draws a random sub-sample and was previously **not reproducible**: repeated
+  calls on the same data returned different estimates of `gamma^2` and hence
+  different coefficients.  The caller's random number stream is left
+  unchanged.
+
+## Documentation
+
+* The vignette now covers the HC family inside its inference section, rather
+  than as an appendix: the effective sample size, the weighted leverage and
+  its admissible range, the effect of `kernel_update`, `gkrr_vcov_all()` and
+  the jackknife check, followed by a three-way comparison of HC0, the
+  corrections and the bootstrap.
+* Man page titles harmonised to sentence case throughout, including the
+  vignette title, which also appears in the package help index.
+* The introductory vignette was renamed from `introduction` to `gkrreg`, so
+  that `vignette("gkrreg")` is unambiguous (`vignette("introduction")`
+  collided with vignettes of the same name in other packages).
+* The `summary()` method for `"gkrr_boot"` objects now labels the printed
+  quantiles of the bootstrap distribution.
+* The first author's name is no longer mangled in the package help page.
+  `Authors@R` now uses a Unicode escape, keeping DESCRIPTION pure ASCII, so
+  the accented character survives documentation generation.
+
 # gkrreg 0.4.0
 
 ## New features

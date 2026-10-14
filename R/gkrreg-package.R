@@ -1,4 +1,5 @@
 #' @keywords internal
+#' @encoding UTF-8
 "_PACKAGE"
 
 ## usethis namespace: start
@@ -10,7 +11,7 @@
 #' @importFrom stats delete.response
 #' @importFrom stats quantile
 #' @importFrom stats median
-#' @importFrom stats var
+#' @importFrom stats var formula
 #' @importFrom stats sd
 #' @importFrom stats coef
 #' @importFrom stats fitted

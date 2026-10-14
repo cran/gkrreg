@@ -1,8 +1,3 @@
-library(testthat)
-
-source("../../R/gkrr.R")
-source("../../R/gkrr_boot.R")
-
 # ── Shared data helpers ───────────────────────────────────────────────────────
 
 make_clean <- function(n = 80, seed = 1) {

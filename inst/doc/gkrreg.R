@@ -21,6 +21,50 @@ summary(fit)
 
 ## ----vcov---------------------------------------------------------------------
 round(vcov(fit), 6)
+round(vcov(fit, type = "HC3"), 6)
+
+## ----hc-family----------------------------------------------------------------
+fit_stars <- gkrr(log_light ~ log_temp, data = stars_cyg,
+                  sigma_method = "s4")
+round(sapply(c("HC0", "HC1", "HC2", "HC3", "HC4"),
+             function(ty) sqrt(diag(gkrr_vcov(fit_stars, type = ty)))), 5)
+
+## ----neff---------------------------------------------------------------------
+c(n         = nrow(stars_cyg),
+  neff_sum  = sum(fit_stars$weights),
+  neff_kish = sum(fit_stars$weights)^2 / sum(fit_stars$weights^2))
+
+## ----leverage-diagnostics-----------------------------------------------------
+V <- gkrr_vcov(fit_stars, type = "HC3")
+c(n = nrow(stars_cyg),
+  n_wneg     = attr(V, "n_wneg"),
+  n_fallback = attr(V, "n_fallback"))
+
+## ----jackknife----------------------------------------------------------------
+jk <- gkrr_jackknife(fit_stars)
+ok <- is.finite(jk$rel_error) & !jk$fallback
+summary(abs(jk$rel_error[ok]))
+
+## ----kernel-update------------------------------------------------------------
+cmp <- function(formula, data, sigma_method) {
+  f <- gkrr(formula, data = data, sigma_method = sigma_method, seed = 1)
+  j <- length(coef(f))                      # slope
+  se <- function(...) unname(sqrt(diag(gkrr_vcov(f, ...)))[j])
+  c(gamma      = sqrt(f$gamma2),
+    HC0        = se("HC0"),
+    HC3_update = se("HC3", kernel_update = TRUE),
+    HC3_fixed  = se("HC3", kernel_update = FALSE))
+}
+tab <- rbind(
+  belgium_calls = cmp(calls     ~ year,     belgium_calls, "s3"),
+  mammals       = cmp(log_brain ~ log_body, mammals,       "s3"),
+  stars_cyg     = cmp(log_light ~ log_temp, stars_cyg,     "s4"))
+round(cbind(tab, ratio = tab[, "HC3_fixed"] / tab[, "HC3_update"]), 5)
+
+## ----vcov-all-----------------------------------------------------------------
+all_v <- gkrr_vcov_all(fit_stars)
+head(all_v$se, 8)
+unlist(all_v$diagnostics[c("neff_sum", "neff_kish", "n_wneg", "n_fallback")])
 
 ## ----boot-true, eval = FALSE--------------------------------------------------
 # fit_b <- gkrr(calls ~ year, data = belgium_calls,

@@ -3,7 +3,7 @@
 \docType{data}
 \name{kootenay}
 \alias{kootenay}
-\title{Kootenay River Water-Flow Measurements}
+\title{Kootenay river water-flow measurements}
 \format{
 A data frame with 13 rows and 2 columns, with row names giving the
   year of measurement (1931--1943):

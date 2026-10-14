@@ -1,10 +1,10 @@
 ---
-title: "Introduction to gkrreg: Gaussian Kernel Robust Regression"
+title: "Introduction to gkrreg: Gaussian kernel robust regression"
 author: "Eufrásio de Andrade Lima Neto, Marcelo Rodrigo Portela Ferreira"
 date: "`r Sys.Date()`"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Introduction to gkrreg: Gaussian Kernel Robust Regression}
+  %\VignetteIndexEntry{Introduction to gkrreg: Gaussian kernel robust regression}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 bibliography: references.bib
@@ -101,10 +101,14 @@ additional computation:
 summary(fit)
 ```
 
-The sandwich covariance matrix is accessible via `vcov()`:
+The sandwich covariance matrix is accessible via `vcov()`, which also takes
+a `type` argument selecting a finite-sample correction (see
+*Finite-sample corrections* below); the default `type = "HC0"` returns the
+matrix computed during fitting:
 
 ```{r vcov}
 round(vcov(fit), 6)
+round(vcov(fit, type = "HC3"), 6)
 ```
 
 ---
@@ -140,9 +144,131 @@ $(1 - 2\hat{e}_i^2/\hat{\gamma}^2)$ in $\hat{A}$ arises directly from
 differentiating the Gaussian kernel with respect to $\boldsymbol{\beta}$.
 
 **When is the sandwich reliable?**  The sandwich is consistent and efficient
-asymptotically, but treats $\hat{\gamma}^2$ as fixed.  For small samples
-($n < 50$) or heavy contamination, bootstrap inference is recommended.
-`summary()` emits a note when these conditions are detected automatically.
+asymptotically, but it has two distinct limitations, and they call for
+different remedies.  Its finite-sample behaviour can be improved while
+keeping the computation analytic, which is what the HC corrections of the
+next subsection do.  Its treatment of $\hat{\gamma}^2$ as fixed cannot:
+propagating that variability requires the bootstrap.  `summary()` emits a
+note when the sample is small or a large share of the observations has been
+down-weighted to near zero.
+
+### Finite-sample corrections: the GKRReg-HC family
+
+The estimator above is of the HC0 class: it uses the squared residuals in
+$\hat{B}$ with no finite-sample correction.  In the classical linear model
+this is improved by the HC1--HC4 corrections [@mackinnon1985;
+@cribarineto2004], which rescale the residuals using the leverage
+$h_{ii}$.  `gkrr_vcov()` provides the analogues for GKRReg, selected through
+`type`:
+
+```{r hc-family}
+fit_stars <- gkrr(log_light ~ log_temp, data = stars_cyg,
+                  sigma_method = "s4")
+round(sapply(c("HC0", "HC1", "HC2", "HC3", "HC4"),
+             function(ty) sqrt(diag(gkrr_vcov(fit_stars, type = ty)))), 5)
+```
+
+All five reduce to their classical counterparts as $\gamma^2 \to \infty$, the
+limit in which the Gaussian kernel becomes flat and GKRReg reduces to OLS.
+Two features of the method shape them.
+
+#### The relevant sample size is the effective one
+
+An observation down-weighted to near zero contributes neither information
+nor a degree of freedom, so the nominal $n$ overstates the sample:
+
+```{r neff}
+c(n         = nrow(stars_cyg),
+  neff_sum  = sum(fit_stars$weights),
+  neff_kish = sum(fit_stars$weights)^2 / sum(fit_stars$weights^2))
+```
+
+HC1 and HC4 are calibrated by this quantity rather than by $n$, through
+`neff = "sum"` ($\sum_i k_{ii}$) or Kish's effective sample size
+[@kish1965], `neff = "kish"`, which penalises the dispersion of the weights
+and not only their sum.
+
+#### The weighted leverage is not confined to $[0,1]$
+
+The leave-one-out expansion that motivates HC2--HC4 delivers the diagonal of
+$\mathbf{X}(\mathbf{X}^\top\hat{W}\mathbf{X})^{-1}\mathbf{X}^\top\hat{W}$
+with $w_i = k_{ii}(1 - 2\hat{e}_i^2/\hat{\gamma}^2)$ --- the weights of the
+*bread*, not the kernel weights.  Because $w_i < 0$ whenever
+$|\hat{e}_i| > \hat{\gamma}/\sqrt{2}$, which is where the influence
+function peaks, $\hat{W}$ need not be positive definite.  This has no
+analogue in the classical family, where $h_{ii} \in [0,1]$ by construction.
+Observations whose leverage leaves the admissible range fall back to the
+always-admissible kernel-weighted leverage, and both counts are reported as
+attributes:
+
+```{r leverage-diagnostics}
+V <- gkrr_vcov(fit_stars, type = "HC3")
+c(n = nrow(stars_cyg),
+  n_wneg     = attr(V, "n_wneg"),
+  n_fallback = attr(V, "n_fallback"))
+```
+
+Negative bread weights are the normal regime of a redescending estimator
+rather than an edge case, so these two numbers are worth reading alongside
+any HC2--HC4 standard error: they bound the extent to which the correction
+rests on the one-step approximation.  `gkrr_jackknife()` checks that
+approximation directly, by refitting the model with each observation deleted
+in turn:
+
+```{r jackknife}
+jk <- gkrr_jackknife(fit_stars)
+ok <- is.finite(jk$rel_error) & !jk$fallback
+summary(abs(jk$rel_error[ok]))
+```
+
+#### `kernel_update` is the most consequential choice
+
+Because the kernel is redescending, inflating a residual *reduces* the weight
+attached to it.  By default `gkrr_vcov()` recomputes the weight at the
+inflated residual, $\tilde{k}_{ii} = \exp(-\tilde{e}_i^2/\hat{\gamma}^2)$,
+which keeps the meat internally consistent but also makes the correction
+partly self-limiting.  Holding the weight at $k_{ii}$ instead gives a
+markedly larger correction, and the gap widens the smaller $\hat{\gamma}$ is
+relative to the residual scale --- that is, exactly where the finite-sample
+correction is most needed:
+
+```{r kernel-update}
+cmp <- function(formula, data, sigma_method) {
+  f <- gkrr(formula, data = data, sigma_method = sigma_method, seed = 1)
+  j <- length(coef(f))                      # slope
+  se <- function(...) unname(sqrt(diag(gkrr_vcov(f, ...)))[j])
+  c(gamma      = sqrt(f$gamma2),
+    HC0        = se("HC0"),
+    HC3_update = se("HC3", kernel_update = TRUE),
+    HC3_fixed  = se("HC3", kernel_update = FALSE))
+}
+tab <- rbind(
+  belgium_calls = cmp(calls     ~ year,     belgium_calls, "s3"),
+  mammals       = cmp(log_brain ~ log_body, mammals,       "s3"),
+  stars_cyg     = cmp(log_light ~ log_temp, stars_cyg,     "s4"))
+round(cbind(tab, ratio = tab[, "HC3_fixed"] / tab[, "HC3_update"]), 5)
+```
+
+#### Comparing every variant at once
+
+`gkrr_vcov_all()` evaluates the whole family --- each correction crossed with
+both leverages and both effective sample sizes --- and returns the standard
+errors together with the diagnostics.  It is meant for simulation studies and
+for inspecting a single fit:
+
+```{r vcov-all}
+all_v <- gkrr_vcov_all(fit_stars)
+head(all_v$se, 8)
+unlist(all_v$diagnostics[c("neff_sum", "neff_kish", "n_wneg", "n_fallback")])
+```
+
+A default correction is deliberately not recommended here.  HC3 is the usual
+choice in the classical setting, but for GKRReg the ordering of the family
+under contamination has yet to be established by simulation, and HC2 --- which
+uses $(1-m_i)^{-1/2}$ in place of $(1-m_i)^{-1}$ and is correspondingly less
+sensitive as $m_i \to 1$ --- may prove the better default.  Until that
+evidence is in, `type = "HC0"` remains the package default, so that results
+from earlier versions are reproduced exactly.
 
 ### Bootstrap inference
 
@@ -176,16 +302,36 @@ plot(boot, which = 1)   # histogram + shaded CI per coefficient
 plot(boot, which = 2)   # bootstrap scatter-plot matrix
 ```
 
-### Choosing between sandwich and bootstrap
+### Choosing among the procedures
 
-| Scenario | Recommended |
-|----------|-------------|
-| $n \geq 50$, mild contamination | Sandwich (fast, deterministic) |
-| $n < 50$ or heavy contamination | Bootstrap |
-| Both available and SEs diverge by > 25% | Bootstrap |
+The analytic corrections and the bootstrap fix different deficiencies of
+HC0, so they are complementary rather than competing.
 
-When both are available, `summary()` automatically warns if the relative
-discrepancy in standard errors exceeds 25% for any coefficient.
+| | Analytic (HC0--HC4) | Pairs bootstrap |
+|---|---|---|
+| Cost | one fit | $B$ fits |
+| Finite-sample correction | explicit | implicit, via resampling |
+| Variability of $\hat{\gamma}^2$ | not propagated | propagated |
+| Selection of $\hat{\gamma}^2$ | not propagated | propagated |
+| Skewness of $\hat{\boldsymbol{\beta}}$ | symmetric Wald intervals | BCa adjusts |
+| Needs $\hat{W}$ positive definite | HC2--HC4 only | no |
+| Deterministic | yes | no |
+
+Every member of the analytic family is computed at a fixed
+$\hat{\gamma}^2$.  If estimating the kernel width contributes substantially
+to the variance of $\hat{\boldsymbol{\beta}}$, all of HC0--HC4 understate it
+by a common factor, and no choice of correction recovers it.  That is the
+situation the bootstrap exists for.
+
+Two quantities available from a single fit anticipate it at no cost: the
+effective sample size, and the share of observations with near-zero kernel
+weight.  `summary()` emits a note when $n < 50$ or more than 10% of the
+observations fall below $k_{ii} = 0.01$ --- a weight that corresponds to a
+residual beyond $2.15\hat{\gamma}$, a large deviation on any scale.  When
+both procedures have been computed, it also warns if their standard errors
+differ by more than 25% for any coefficient; when the analytic one is the
+smaller of the two, the neglected variability of $\hat{\gamma}^2$ is the
+likely reason.
 
 ---
 

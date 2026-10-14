@@ -8,7 +8,7 @@
 # ==============================================================================
 
 
-#' International Telephone Calls from Belgium (1950--1973)
+#' International telephone calls from Belgium (1950--1973)
 #'
 #' Number of international telephone calls made from Belgium between 1950 and
 #' 1973, taken from the Belgian Statistical Survey published by the Ministry of
@@ -65,7 +65,7 @@
 "belgium_calls"
 
 
-#' Cloud Point of a Liquid
+#' Cloud point of a liquid
 #'
 #' Measurements on the cloud point of a liquid, which is a measure of the
 #' degree of crystallization in a stock.  The dataset contains three leverage
@@ -116,7 +116,7 @@
 "cloud_point"
 
 
-#' Kootenay River Water-Flow Measurements
+#' Kootenay river water-flow measurements
 #'
 #' Annual water-flow measurements (in units of \eqn{10^6} cubic feet) at two
 #' gauging stations on the Kootenay River: Libby (Montana, USA) and Newgate
@@ -173,7 +173,7 @@
 "kootenay"
 
 
-#' Soft-Drink Delivery Time Data
+#' Soft-drink delivery time data
 #'
 #' Data on the time required by a route driver to service vending machines at
 #'25 stops.  Two predictors (number of products delivered and distance
@@ -224,7 +224,7 @@
 "delivery"
 
 
-#' Brain and Body Mass of 62 Mammal Species
+#' Brain and body mass of 62 mammal species
 #'
 #' Body mass (kg) and brain mass (g) for 62 species of land mammals.
 #' On the natural logarithm scale the relationship is approximately linear, but
@@ -280,7 +280,7 @@
 "mammals"
 
 
-#' Hertzsprung-Russell Diagram of Star Cluster CYG OB1
+#' Hertzsprung-Russell diagram of star cluster CYG OB1
 #'
 #' The Hertzsprung-Russell diagram plots the log-luminosity against the
 #' log-effective-temperature of 47 stars in the star cluster CYG OB1.

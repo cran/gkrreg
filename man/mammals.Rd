@@ -3,7 +3,7 @@
 \docType{data}
 \name{mammals}
 \alias{mammals}
-\title{Brain and Body Mass of 62 Mammal Species}
+\title{Brain and body mass of 62 mammal species}
 \format{
 A data frame with 62 rows and 5 columns:
 \describe{

@@ -3,7 +3,7 @@
 \docType{data}
 \name{cloud_point}
 \alias{cloud_point}
-\title{Cloud Point of a Liquid}
+\title{Cloud point of a liquid}
 \format{
 A data frame with 19 rows and 2 columns:
 \describe{

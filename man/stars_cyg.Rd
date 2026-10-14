@@ -3,7 +3,7 @@
 \docType{data}
 \name{stars_cyg}
 \alias{stars_cyg}
-\title{Hertzsprung-Russell Diagram of Star Cluster CYG OB1}
+\title{Hertzsprung-Russell diagram of star cluster CYG OB1}
 \format{
 A data frame with 47 rows and 2 columns:
 \describe{

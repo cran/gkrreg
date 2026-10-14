@@ -328,12 +328,18 @@ print.gkrr_boot <- function(x, digits = 4L, ...) {
 summary.gkrr_boot <- function(object, digits = 4L, ...) {
   print(object, digits = digits, ...)
 
-  cat("\nBootstrap distribution of coefficients:\n")
+  probs <- c(0, .025, .25, .5, .75, .975, 1)
+  labs  <- paste0(formatC(100 * probs, format = "g"), "%")
+  wid   <- digits + 4L
+  cat("\nQuantiles of the bootstrap distribution of each coefficient:\n")
+  cat(sprintf("  %-20s  %s\n", "",
+              paste(formatC(labs, width = wid), collapse = " ")))
   for (j in seq_len(ncol(object$t))) {
     nm <- colnames(object$t)[j]
-    q  <- quantile(object$t[, j], c(0, .025, .25, .5, .75, .975, 1))
+    q  <- quantile(object$t[, j], probs)
     cat(sprintf("  %-20s  %s\n", nm,
-                paste(round(q, digits), collapse = "  ")))
+                paste(formatC(q, format = "f", digits = digits, width = wid),
+                      collapse = " ")))
   }
   invisible(object)
 }

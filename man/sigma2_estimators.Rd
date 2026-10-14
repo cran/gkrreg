@@ -8,7 +8,7 @@
 \alias{sigma2_s4}
 \title{Width hyper-parameter estimators for GKRReg}
 \usage{
-sigma2_s1(y, yhat, alpha = 0.5)
+sigma2_s1(y, yhat, alpha = 0.5, seed = NULL)
 
 sigma2_s2(y, yhat)
 
@@ -22,6 +22,10 @@ sigma2_s4(y, yhat)
 \item{yhat}{Numeric vector of OLS fitted values (S4 only).}
 
 \item{alpha}{Fraction of the sample used in S1 (default \code{0.5}).}
+
+\item{seed}{Optional integer seed for the random sub-sample drawn by S1.
+S1 is the only estimator that uses randomness; supplying a seed makes it
+reproducible.  The caller's random number stream is left unchanged.}
 
 \item{p}{Number of predictors excluding the intercept (used in S3 only).}
 }

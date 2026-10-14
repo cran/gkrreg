@@ -2,7 +2,7 @@
 % Please edit documentation in R/gkrr.R
 \name{gkrr}
 \alias{gkrr}
-\title{Gaussian Kernel Robust Regression (GKRReg)}
+\title{Gaussian kernel robust regression (GKRReg)}
 \usage{
 gkrr(
   formula,
@@ -14,7 +14,8 @@ gkrr(
   boot = FALSE,
   boot_args = list(),
   auto_args = list(),
-  conf = 0.95
+  conf = 0.95,
+  seed = NULL
 )
 }
 \arguments{
@@ -61,6 +62,10 @@ reproducibility).  Ignored when \code{sigma_method != "auto"}.}
 
 \item{conf}{Confidence level for sandwich intervals (default
 \code{0.95}; ignored when \code{boot != FALSE}).}
+
+\item{seed}{Optional integer seed.  Only \code{sigma_method = "s1"}
+and \code{"auto"} use randomness; supplying a seed makes the fit
+reproducible.  The caller's random number stream is left unchanged.}
 }
 \value{
 An object of class \code{"gkrr"} containing:

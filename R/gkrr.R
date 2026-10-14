@@ -61,6 +61,9 @@
 #' @param yhat  Numeric vector of OLS fitted values.
 #' @param p     Number of predictors excluding the intercept (used in S3 only).
 #' @param alpha Fraction of the sample used in S1 (default \code{0.5}).
+#' @param seed  Optional integer seed for the random sub-sample drawn by S1.
+#'   S1 is the only estimator that uses randomness; supplying a seed makes it
+#'   reproducible.  The caller's random number stream is left unchanged.
 #'
 #' @return A positive scalar \eqn{\hat\gamma^2}.
 #' @name sigma2_estimators
@@ -69,9 +72,21 @@ NULL
 
 #' @rdname sigma2_estimators
 #' @export
-sigma2_s1 <- function(y, yhat, alpha = 0.5) {
+sigma2_s1 <- function(y, yhat, alpha = 0.5, seed = NULL) {
   n   <- length(y)
   m   <- max(2L, floor(n * alpha))
+  if (!is.null(seed)) {
+    # Draw from a local RNG stream so that the caller's stream is untouched
+    if (exists(".Random.seed", envir = globalenv())) {
+      old_seed <- get(".Random.seed", envir = globalenv())
+      on.exit(assign(".Random.seed", old_seed, envir = globalenv()),
+              add = TRUE)
+    } else {
+      on.exit(suppressWarnings(rm(".Random.seed", envir = globalenv())),
+              add = TRUE)
+    }
+    set.seed(seed)
+  }
   idx <- sample.int(n, m, replace = FALSE)
   r2  <- (y[idx] - yhat[idx])^2
   r2  <- r2[r2 > 0]
@@ -178,7 +193,8 @@ sigma2_s4 <- function(y, yhat) {
 # Receives pre-built matrices/vectors so it can be reused by the bootstrap
 # without re-parsing the formula on every replicate.
 
-.gkrr_fit <- function(X, y, sigma_method, alpha, tol, maxit) {
+.gkrr_fit <- function(X, y, sigma_method, alpha, tol, maxit,
+                      seed = NULL) {
 
   p <- ncol(X) - 1L
 
@@ -192,7 +208,7 @@ sigma2_s4 <- function(y, yhat) {
     gamma2 <- sigma_method
   } else {
     gamma2 <- switch(sigma_method,
-      s1 = sigma2_s1(y, yhat, alpha = alpha),
+      s1 = sigma2_s1(y, yhat, alpha = alpha, seed = seed),
       s2 = sigma2_s2(y, yhat),
       s3 = sigma2_s3(y, yhat, p = p),
       s4 = sigma2_s4(y, yhat)
@@ -291,7 +307,7 @@ sigma2_s4 <- function(y, yhat) {
 
 
 
-#' Gaussian Kernel Robust Regression (GKRReg)
+#' Gaussian kernel robust regression (GKRReg)
 #'
 #' Fits a robust linear regression model using the Gaussian kernel to
 #' down-weight poorly fitted observations (outliers and leverage points).
@@ -339,6 +355,9 @@ sigma2_s4 <- function(y, yhat) {
 #' @param boot_args    Named list of extra arguments passed to
 #'   \code{\link{gkrr_boot}} when \code{boot = TRUE} (e.g.
 #'   \code{list(B = 499, type = "percentile", seed = 1)}).
+#' @param seed         Optional integer seed.  Only \code{sigma_method = "s1"}
+#'   and \code{"auto"} use randomness; supplying a seed makes the fit
+#'   reproducible.  The caller's random number stream is left unchanged.
 #' @param conf         Confidence level for sandwich intervals (default
 #'   \code{0.95}; ignored when \code{boot != FALSE}).
 #'
@@ -411,7 +430,8 @@ gkrr <- function(formula,
                  boot         = FALSE,
                  boot_args    = list(),
                  auto_args    = list(),
-                 conf         = 0.95) {
+                 conf         = 0.95,
+                 seed         = NULL) {
 
   cl <- match.call()
 
@@ -461,6 +481,21 @@ gkrr <- function(formula,
   }
 
   # ── Fit ──────────────────────────────────────────────────────────────────────
+  # Only sigma_method = "s1" (random sub-sample) and "auto" (out-of-bag
+  # bootstrap selection) use randomness.  Seeding the stream once here makes
+  # both reproducible; the caller's stream is restored on exit.
+  if (!is.null(seed)) {
+    if (exists(".Random.seed", envir = globalenv())) {
+      .old_seed <- get(".Random.seed", envir = globalenv())
+      on.exit(assign(".Random.seed", .old_seed, envir = globalenv()),
+              add = TRUE)
+    } else {
+      on.exit(suppressWarnings(rm(".Random.seed", envir = globalenv())),
+              add = TRUE)
+    }
+    set.seed(seed)
+  }
+
   fit <- .gkrr_fit(X, y, sigma_method = sm_arg,
                    alpha = alpha, tol = tol, maxit = maxit)
 
@@ -527,9 +562,6 @@ fitted.gkrr <- function(object, ...) object$fitted.values
 
 #' @export
 residuals.gkrr <- function(object, ...) object$residuals
-
-#' @export
-vcov.gkrr <- function(object, ...) object$sandwich$vcov
 
 #' @export
 print.gkrr <- function(x, digits = 4L, ...) {

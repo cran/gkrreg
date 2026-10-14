@@ -3,7 +3,7 @@
 \docType{data}
 \name{delivery}
 \alias{delivery}
-\title{Soft-Drink Delivery Time Data}
+\title{Soft-drink delivery time data}
 \format{
 A data frame with 25 rows and 3 columns:
 \describe{

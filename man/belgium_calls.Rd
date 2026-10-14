@@ -3,7 +3,7 @@
 \docType{data}
 \name{belgium_calls}
 \alias{belgium_calls}
-\title{International Telephone Calls from Belgium (1950--1973)}
+\title{International telephone calls from Belgium (1950--1973)}
 \format{
 A data frame with 24 rows and 2 columns:
 \describe{
